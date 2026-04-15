@@ -1,0 +1,206 @@
+[
+  {
+    "pollster": "Ipsos", "publication_date": "2026-02-14",
+    "fieldwork_start": "2026-02-12", "fieldwork_end": "2026-02-13",
+    "sample_size": 1212, "margin_of_error": 2.8,
+    "poll_type": "intencion_voto", "undecided_pct": 20.0, "blank_null_pct": 8.0,
+    "source_quality": "official_web", "source_url": "https://peru21.pe/politica/elecciones-2026-lopez-aliaga-cae",
+    "candidates": [
+      {"name": "Rafael López Aliaga", "pct": 10.0},
+      {"name": "Keiko Fujimori",      "pct": 8.5},
+      {"name": "Carlos Álvarez",      "pct": 3.0},
+      {"name": "César Acuña",         "pct": 3.0},
+      {"name": "Ricardo Belmont",     "pct": 2.4},
+      {"name": "Jorge Nieto",         "pct": 0.0},
+      {"name": "Roberto Sánchez",     "pct": 0.0},
+      {"name": "Alfonso López-Chau",  "pct": 0.0},
+      {"name": "Otros",               "pct": 53.1}
+    ]
+  },
+  {
+    "pollster": "IEP", "publication_date": "2026-02-23",
+    "fieldwork_start": "2026-02-18", "fieldwork_end": "2026-02-22",
+    "sample_size": 1200, "margin_of_error": 2.8,
+    "poll_type": "intencion_voto", "undecided_pct": 17.1, "blank_null_pct": 3.0,
+    "source_quality": "official_pdf", "source_url": "https://iep.org.pe/nuestras-publicaciones/informe-op-febrero-2026",
+    "antivoto": [
+      {"name": "Keiko Fujimori",      "pct": 54.0, "antivoto_source_type": "published_poll", "antivoto_source_note": "Dato oficial IEP febrero 2026"},
+      {"name": "Rafael López Aliaga", "pct": 4.7,  "antivoto_source_type": "published_poll", "antivoto_source_note": "Dato oficial IEP febrero 2026"},
+      {"name": "César Acuña",         "pct": 7.3,  "antivoto_source_type": "published_poll", "antivoto_source_note": "Dato oficial IEP febrero 2026"},
+      {"name": "Carlos Álvarez",      "pct": 0.9,  "antivoto_source_type": "published_poll", "antivoto_source_note": "Dato oficial IEP febrero 2026"}
+    ],
+    "candidates": [
+      {"name": "Rafael López Aliaga", "pct": 14.6},
+      {"name": "Keiko Fujimori",      "pct": 10.3},
+      {"name": "Carlos Álvarez",      "pct": 3.0},
+      {"name": "Ricardo Belmont",     "pct": 1.7},
+      {"name": "César Acuña",         "pct": 2.3},
+      {"name": "Jorge Nieto",         "pct": 0.3},
+      {"name": "Roberto Sánchez",     "pct": 2.4},
+      {"name": "Alfonso López-Chau",  "pct": 5.3},
+      {"name": "Otros",               "pct": 60.1}
+    ]
+  },
+  {
+    "pollster": "Datum", "publication_date": "2026-03-08",
+    "fieldwork_start": "2026-03-03", "fieldwork_end": "2026-03-07",
+    "sample_size": 1200, "margin_of_error": 2.8,
+    "poll_type": "intencion_voto", "undecided_pct": 57.0, "blank_null_pct": 5.0,
+    "source_quality": "official_web", "source_url": "https://datum.com.pe/informe-electoral-marzo-i-2026",
+    "candidates": [
+      {"name": "Keiko Fujimori",      "pct": 9.5},
+      {"name": "Rafael López Aliaga", "pct": 13.4},
+      {"name": "Carlos Álvarez",      "pct": 6.2},
+      {"name": "Ricardo Belmont",     "pct": 2.0},
+      {"name": "César Acuña",         "pct": 2.0},
+      {"name": "Jorge Nieto",         "pct": 0.5},
+      {"name": "Roberto Sánchez",     "pct": 0.8},
+      {"name": "Alfonso López-Chau",  "pct": 4.0},
+      {"name": "Otros",               "pct": 61.6}
+    ]
+  },
+  {
+    "pollster": "Ipsos", "publication_date": "2026-03-11",
+    "fieldwork_start": "2026-03-05", "fieldwork_end": "2026-03-06",
+    "sample_size": 1212, "margin_of_error": 2.8,
+    "poll_type": "simulacro", "undecided_pct": 20.0, "blank_null_pct": 5.0,
+    "source_quality": "official_web", "source_url": "https://www.ipsos.com/es-pe/primer-simulacro-nacional-y-encuesta-de-intencion-de-voto-marzo-2026-encuesta-peru-21-ipsos",
+    "candidates": [
+      {"name": "Rafael López Aliaga", "pct": 13.0},
+      {"name": "Keiko Fujimori",      "pct": 11.0},
+      {"name": "Carlos Álvarez",      "pct": 6.0},
+      {"name": "César Acuña",         "pct": 8.1},
+      {"name": "Ricardo Belmont",     "pct": 3.0},
+      {"name": "Jorge Nieto",         "pct": 2.0},
+      {"name": "Roberto Sánchez",     "pct": 1.5},
+      {"name": "Alfonso López-Chau",  "pct": 4.0},
+      {"name": "Otros",               "pct": 51.4}
+    ]
+  },
+  {
+    "pollster": "IEP", "publication_date": "2026-03-15",
+    "fieldwork_start": "2026-03-08", "fieldwork_end": "2026-03-13",
+    "sample_size": 1207, "margin_of_error": 2.8,
+    "poll_type": "intencion_voto", "undecided_pct": 15.0, "blank_null_pct": 5.0,
+    "source_quality": "official_pdf", "source_url": "https://iep.org.pe/nuestras-publicaciones/informe-op-marzo-2026-i",
+    "candidates": [
+      {"name": "Keiko Fujimori",      "pct": 9.4},
+      {"name": "Rafael López Aliaga", "pct": 11.0},
+      {"name": "Carlos Álvarez",      "pct": 4.0},
+      {"name": "Ricardo Belmont",     "pct": 2.0},
+      {"name": "César Acuña",         "pct": 2.5},
+      {"name": "Jorge Nieto",         "pct": 2.1},
+      {"name": "Roberto Sánchez",     "pct": 3.7},
+      {"name": "Alfonso López-Chau",  "pct": 4.0},
+      {"name": "Otros",               "pct": 61.3}
+    ]
+  },
+  {
+    "pollster": "Ipsos", "publication_date": "2026-03-25",
+    "fieldwork_start": "2026-03-21", "fieldwork_end": "2026-03-22",
+    "sample_size": 1212, "margin_of_error": 2.8,
+    "poll_type": "simulacro", "undecided_pct": 21.0, "blank_null_pct": 5.0,
+    "source_quality": "official_web", "source_url": "https://www.ipsos.com/es-pe/segundo-simulacro-nacional-y-encuesta-de-intencion-de-voto-marzo-2026-2-encuesta-peru-21-ipsos",
+    "candidates": [
+      {"name": "Keiko Fujimori",      "pct": 11.0},
+      {"name": "Rafael López Aliaga", "pct": 10.0},
+      {"name": "Carlos Álvarez",      "pct": 5.0},
+      {"name": "César Acuña",         "pct": 4.0},
+      {"name": "Ricardo Belmont",     "pct": 3.0},
+      {"name": "Jorge Nieto",         "pct": 5.0},
+      {"name": "Roberto Sánchez",     "pct": 2.0},
+      {"name": "Alfonso López-Chau",  "pct": 4.0},
+      {"name": "Otros",               "pct": 56.0}
+    ]
+  },
+  {
+    "pollster": "IEP", "publication_date": "2026-04-02",
+    "fieldwork_start": "2026-03-25", "fieldwork_end": "2026-03-28",
+    "sample_size": 1207, "margin_of_error": 2.8,
+    "poll_type": "intencion_voto", "undecided_pct": 13.0, "blank_null_pct": 5.0,
+    "source_quality": "official_pdf", "source_url": "https://iep.org.pe/nuestras-publicaciones/informe-op-marzo-2026-ii",
+    "candidates": [
+      {"name": "Keiko Fujimori",      "pct": 10.0},
+      {"name": "Rafael López Aliaga", "pct": 8.7},
+      {"name": "Carlos Álvarez",      "pct": 6.9},
+      {"name": "Ricardo Belmont",     "pct": 5.2},
+      {"name": "César Acuña",         "pct": 3.0},
+      {"name": "Jorge Nieto",         "pct": 5.4},
+      {"name": "Roberto Sánchez",     "pct": 6.7},
+      {"name": "Alfonso López-Chau",  "pct": 6.4},
+      {"name": "Otros",               "pct": 47.7}
+    ]
+  },
+  {
+    "pollster": "Ipsos", "publication_date": "2026-04-04",
+    "fieldwork_start": "2026-04-01", "fieldwork_end": "2026-04-02",
+    "sample_size": 1212, "margin_of_error": 2.8,
+    "poll_type": "simulacro", "undecided_pct": 11.0, "blank_null_pct": 5.0,
+    "source_quality": "official_web", "source_url": "https://www.ipsos.com/es-pe/tercer-simulacro-nacional-y-encuesta-de-intencion-de-voto-abril-2026-encuesta-peru-21-ipsos",
+    "candidates": [
+      {"name": "Keiko Fujimori",      "pct": 18.6},
+      {"name": "Carlos Álvarez",      "pct": 12.1},
+      {"name": "Rafael López Aliaga", "pct": 10.9},
+      {"name": "Ricardo Belmont",     "pct": 4.3},
+      {"name": "César Acuña",         "pct": 5.1},
+      {"name": "Jorge Nieto",         "pct": 5.6},
+      {"name": "Roberto Sánchez",     "pct": 9.0},
+      {"name": "Alfonso López-Chau",  "pct": 4.4},
+      {"name": "Otros",               "pct": 30.0}
+    ]
+  },
+  {
+    "pollster": "Datum", "publication_date": "2026-04-06",
+    "fieldwork_start": "2026-04-01", "fieldwork_end": "2026-04-04",
+    "sample_size": 3000, "margin_of_error": 1.8,
+    "poll_type": "intencion_voto", "undecided_pct": 16.8, "blank_null_pct": 5.0,
+    "source_quality": "official_web", "source_url": "https://datum.com.pe/informe-electoral-abril-2026",
+    "candidates": [
+      {"name": "Keiko Fujimori",      "pct": 14.5},
+      {"name": "Carlos Álvarez",      "pct": 10.9},
+      {"name": "Rafael López Aliaga", "pct": 9.9},
+      {"name": "Ricardo Belmont",     "pct": 5.5},
+      {"name": "César Acuña",         "pct": 3.2},
+      {"name": "Jorge Nieto",         "pct": 6.0},
+      {"name": "Roberto Sánchez",     "pct": 4.9},
+      {"name": "Alfonso López-Chau",  "pct": 4.7},
+      {"name": "Otros",               "pct": 40.4}
+    ]
+  },
+  {
+    "pollster": "CPI", "publication_date": "2026-04-06",
+    "fieldwork_start": "2026-04-03", "fieldwork_end": "2026-04-04",
+    "sample_size": 2000, "margin_of_error": 2.2,
+    "poll_type": "simulacro", "undecided_pct": 11.0, "blank_null_pct": 8.0,
+    "source_quality": "official_pdf", "source_url": "https://cpi.pe/images/upload/paginaweb/archivo/26/simulacro_abril2026.pdf",
+    "candidates": [
+      {"name": "Keiko Fujimori",      "pct": 11.8},
+      {"name": "Rafael López Aliaga", "pct": 9.2},
+      {"name": "Carlos Álvarez",      "pct": 8.5},
+      {"name": "Ricardo Belmont",     "pct": 4.3},
+      {"name": "César Acuña",         "pct": 3.5},
+      {"name": "Jorge Nieto",         "pct": 4.8},
+      {"name": "Roberto Sánchez",     "pct": 3.8},
+      {"name": "Alfonso López-Chau",  "pct": 6.0},
+      {"name": "Otros",               "pct": 48.1}
+    ]
+  },
+  {
+    "pollster": "Ipsos", "publication_date": "2026-04-06",
+    "fieldwork_start": "2026-04-03", "fieldwork_end": "2026-04-04",
+    "sample_size": 1212, "margin_of_error": 2.8,
+    "poll_type": "intencion_voto", "undecided_pct": 16.0, "blank_null_pct": 5.0,
+    "source_quality": "official_web", "source_url": "https://www.ipsos.com/es-pe/topic/encuesta-intencion-de-voto",
+    "candidates": [
+      {"name": "Keiko Fujimori",      "pct": 14.5},
+      {"name": "Carlos Álvarez",      "pct": 10.0},
+      {"name": "Rafael López Aliaga", "pct": 9.5},
+      {"name": "Ricardo Belmont",     "pct": 4.5},
+      {"name": "César Acuña",         "pct": 4.0},
+      {"name": "Jorge Nieto",         "pct": 4.0},
+      {"name": "Roberto Sánchez",     "pct": 5.0},
+      {"name": "Alfonso López-Chau",  "pct": 3.5},
+      {"name": "Otros",               "pct": 45.0}
+    ]
+  }
+]

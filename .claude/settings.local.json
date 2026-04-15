@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python -c ':*)",
+      "Bash(python:*)",
+      "Bash(streamlit run:*)",
+      "Bash(curl -s http://localhost:8501)",
+      "Bash(pip install:*)",
+      "Bash(pkill -f \"streamlit run app.py\")",
+      "Bash(pip show:*)",
+      "Bash(ls /Users/jjvp/Documents/ai_proys/Electoral-IntelligenceEngine/peru_elecciones_2026/data/onpe/snapshot_*.json)",
+      "Bash(python3:*)"
+    ]
+  }
+}

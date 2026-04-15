@@ -1,0 +1,12 @@
+# Peru Elecciones 2026 — Intelligence Engine
+# Install: pip install -r requirements.txt
+# Python 3.9+
+
+openai>=1.0.0
+streamlit>=1.32.0
+streamlit-autorefresh>=1.0.0
+pandas>=2.0.0
+numpy>=1.26.0
+plotly>=5.18.0
+requests>=2.31.0
+python-dotenv>=1.0.0
