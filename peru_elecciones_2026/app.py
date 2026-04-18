@@ -397,11 +397,12 @@ st.warning(
     "no predice ganadores. La incertidumbre real es mayor que cualquier número aquí mostrado."
 )
 
-t_onpe, t_cierre, t_mapa, t_balotaje, t_postmortem, t5 = st.tabs(["Resultados ONPE", "Cierre 1ª Vuelta", "Mapa Regional", "Simulador Balotaje", "Post-mortem", "Fuentes"])
+t_onpe, t_cierre, t_mapa, t_balotaje, t_postmortem, t_anomalias, t5 = st.tabs(["Resultados ONPE", "Cierre 1ª Vuelta", "Mapa Regional", "Simulador Balotaje", "Post-mortem", "📊 Análisis de Anomalías", "Fuentes"])
 
 # ── Tab ONPE: Resultados oficiales ────────────────────────────────────────────
 with t_onpe:
-    st_autorefresh(interval=300000, key="onpe_refresh")
+    if not st.session_state.get("onpe_frozen", False):
+        st_autorefresh(interval=300000, key="onpe_refresh")
     st.subheader("Resultados oficiales ONPE — Primera Vuelta 2026")
 
     _onpe_raw = cached_fetch_onpe_data()
@@ -412,6 +413,15 @@ with t_onpe:
 
     pct = _onpe_totales["pct_contabilizadas"]
     save_snapshot(_onpe_candidates, pct)
+
+    # ── Freeze detection ──────────────────────────────────────────────────────
+    _frozen = pct >= 99.5
+    if _frozen:
+        st.session_state["onpe_frozen"] = True
+        st.error(
+            "Conteo ONPE prácticamente cerrado — "
+            "resultado sujeto a resolución JNE"
+        )
 
     raw_ts = _onpe_totales.get("ultima_actualizacion", "")
     try:
@@ -429,18 +439,30 @@ with t_onpe:
         metric_card("Última actualización", ultima or "—", "#6b7a99")
     st.progress(min(pct / 100, 1.0), text=f"{pct:.2f}% de actas contabilizadas")
 
+
     if _onpe_candidates:
         _EXCLUDE_PARTIES = {"VOTOS EN BLANCO", "VOTOS NULOS", ""}
         top10 = [c for c in _onpe_candidates if c.get("party", "") not in _EXCLUDE_PARTIES][:10]
         _onpe_df = pd.DataFrame(top10)[["name", "party", "votos", "pct_validos", "pct_emitidos"]]
         _onpe_df.columns = ["Candidato", "Partido", "Votos", "% Válidos", "% Emitidos"]
-        _onpe_df.insert(0, "Estado", ["CLASIFICADO" if i < 2 else "" for i in range(len(_onpe_df))])
+        _estado_label = "CLASIFICADO" if pct >= 99.5 else "Provisional"
+        _onpe_df.insert(0, "Estado", [_estado_label if i < 2 else "" for i in range(len(_onpe_df))])
         _onpe_df["Votos"] = _onpe_df["Votos"].apply(lambda x: f"{x:,}".replace(",", "."))
         _onpe_df["% Válidos"] = _onpe_df["% Válidos"].apply(lambda x: f"{x:.2f}%")
         _onpe_df["% Emitidos"] = _onpe_df["% Emitidos"].apply(lambda x: f"{x:.2f}%")
 
         st.markdown(styled_table(_onpe_df, highlight_rows={0: "#BF0D3E", 1: "#1a2e4a"}), unsafe_allow_html=True)
         st.caption("Los dos primeros candidatos clasifican a segunda vuelta.")
+
+    # ── JEE tracker ──────────────────────────────────────────────────────────
+    _enviadas_jee   = _onpe_totales.get("enviadas_jee", 0)
+    _pct_jee        = _onpe_totales.get("actas_enviadas_jee_pct", 0.0)
+    metric_card(
+        "Actas en revisión JNE",
+        f"{_enviadas_jee:,} ({_pct_jee:.2f}%)".replace(",", "."),
+        "#f0a500",
+    )
+    st.caption("No incluidas en proyección — requieren resolución del JNE")
 
     st.markdown("#### Resultados por región")
     st.info(
@@ -449,14 +471,20 @@ with t_onpe:
     )
     st.markdown("[Ver mapa regional oficial →](https://resultadoelectoral.onpe.gob.pe/main/presidenciales)")
 
-    if pct < 70:
+    if _frozen:
+        pass  # banner already shown above
+    elif pct < 70:
         st.warning("Resultados preliminares — menos del 70% de actas")
     elif pct < 95:
         st.info("Resultados avanzados — pendiente actas remotas y exterior")
     else:
         st.success("Resultados casi definitivos")
 
-    st.caption("Fuente: ONPE oficial — resultadoelectoral.onpe.gob.pe · Actualización automática cada 5 minutos.")
+    st.caption(
+        "Fuente: ONPE oficial — resultadoelectoral.onpe.gob.pe"
+        + (" · Actualización desactivada — conteo cerrado" if _frozen
+           else " · Actualización automática cada 5 minutos.")
+    )
 
 # ── Tab Cierre 1ª Vuelta ──────────────────────────────────────────────────────
 with t_cierre:
@@ -1360,36 +1388,60 @@ Máximo 500 palabras. Sin elogios. Directo al dato.
                         unsafe_allow_html=True,
                     )
                 else:
-                    _display_cols = ["interval", "actas_start", "actas_end", "candidate",
-                                     "terr_expected", "observed_rate", "residual", "residual_norm",
-                                     "desv_pct", "MAD_score", "band", "clasificacion",
-                                     "accion", "alert_level"]
-                    _anom_df = pd.DataFrame([{k: a[k] for k in _display_cols} for a in _alerts])
-                    _anom_df.columns = ["Intervalo", "Actas inicio", "Actas fin", "Candidato",
-                                        "Esp. territorial", "Observado", "Residuo", "Residuo norm.",
-                                        "Desviación %", "MAD score", "Banda",
-                                        "Clasificación contextual", "Acción", "Nivel"]
-                    _anom_df["Desviación %"] = _anom_df["Desviación %"].apply(
-                        lambda x: f"{x:+.1f}%"
+                    _solo_criticos = st.checkbox(
+                        "Mostrar solo casos críticos",
+                        value=False,
+                        help=(
+                            "Nivel 🔴 Rojo · Clasificación 'Compatible con composición' · "
+                            "Residuo norm. > 3.0 — los únicos casos que requieren revisión humana real."
+                        ),
                     )
-                    _anom_df["Residuo"] = _anom_df["Residuo"].apply(lambda x: f"{x:+.5f}")
-                    _anom_df["Residuo norm."] = _anom_df["Residuo norm."].apply(lambda x: f"{x:.2f}")
-                    _highlight = {
-                        i: "#c75146" if row["Nivel"] == "🔴 Rojo" else "#f0a500"
-                        for i, row in _anom_df.iterrows()
-                    }
-                    st.markdown(styled_table(_anom_df, highlight_rows=_highlight),
-                                unsafe_allow_html=True)
-                    st.markdown(
-                        '<div style="font-size:0.75rem;color:#6b7a99;padding:4px 0 8px 0;">'
-                        '🟡 <b>Amarillo</b>: MAD 2–3 (cualquier clasif.) · MAD &gt;3 si Explicado o Datos insuficientes'
-                        ' &nbsp;·&nbsp; '
-                        '🔴 <b>Rojo</b>: MAD &gt;3 + Compatible, o MAD &gt;4.5 + No atribuido'
-                        ' &nbsp;·&nbsp; '
-                        '"Datos insuficientes" se mantiene en amarillo independientemente del MAD'
-                        '</div>',
-                        unsafe_allow_html=True,
-                    )
+                    _alerts_display = [
+                        a for a in _alerts
+                        if (
+                            a["alert_level"] == "🔴 Rojo"
+                            and a["clasificacion"] == "Compatible con composición"
+                            and a["residual_norm"] > 3.0
+                        )
+                    ] if _solo_criticos else _alerts
+
+                    if _solo_criticos and not _alerts_display:
+                        st.markdown(
+                            '<div style="color:#2d6a4f;font-weight:600;padding:6px 0;">'
+                            '✓ Sin casos críticos activos</div>',
+                            unsafe_allow_html=True,
+                        )
+                    else:
+                        _display_cols = ["interval", "actas_start", "actas_end", "candidate",
+                                         "terr_expected", "observed_rate", "residual", "residual_norm",
+                                         "desv_pct", "MAD_score", "band", "clasificacion",
+                                         "accion", "alert_level"]
+                        _anom_df = pd.DataFrame([{k: a[k] for k in _display_cols} for a in _alerts_display])
+                        _anom_df.columns = ["Intervalo", "Actas inicio", "Actas fin", "Candidato",
+                                            "Esp. territorial", "Observado", "Residuo", "Residuo norm.",
+                                            "Desviación %", "MAD score", "Banda",
+                                            "Clasificación contextual", "Acción", "Nivel"]
+                        _anom_df["Desviación %"] = _anom_df["Desviación %"].apply(
+                            lambda x: f"{x:+.1f}%"
+                        )
+                        _anom_df["Residuo"] = _anom_df["Residuo"].apply(lambda x: f"{x:+.5f}")
+                        _anom_df["Residuo norm."] = _anom_df["Residuo norm."].apply(lambda x: f"{x:.2f}")
+                        _highlight = {
+                            i: "#c75146" if row["Nivel"] == "🔴 Rojo" else "#f0a500"
+                            for i, row in _anom_df.iterrows()
+                        }
+                        st.markdown(styled_table(_anom_df, highlight_rows=_highlight),
+                                    unsafe_allow_html=True)
+                        st.markdown(
+                            '<div style="font-size:0.75rem;color:#6b7a99;padding:4px 0 8px 0;">'
+                            '🟡 <b>Amarillo</b>: MAD 2–3 (cualquier clasif.) · MAD &gt;3 si Explicado o Datos insuficientes'
+                            ' &nbsp;·&nbsp; '
+                            '🔴 <b>Rojo</b>: MAD &gt;3 + Compatible, o MAD &gt;4.5 + No atribuido'
+                            ' &nbsp;·&nbsp; '
+                            '"Datos insuficientes" se mantiene en amarillo independientemente del MAD'
+                            '</div>',
+                            unsafe_allow_html=True,
+                        )
 
                     # ── 7. Persist alerts to disk ──────────────────────────────
                     try:
@@ -1544,6 +1596,570 @@ de probabilidad — sería metodológicamente indefendible.
         "Limpiar conversación",
         on_click=lambda: st.session_state.update({"chat_postmortem": []}),
     )
+
+# ── Tab Análisis de Anomalías ─────────────────────────────────────────────────
+with t_anomalias:
+    import numpy as _np_an
+    import io as _io
+
+    st.subheader("📊 Análisis de Anomalías — RLA vs Sánchez")
+    st.caption("Datos ONPE en tiempo real · Histórico de 36 snapshots · Detección estadística de tramos inusuales")
+
+    # ── Shared live data ──────────────────────────────────────────────────────
+    _an_raw        = cached_fetch_onpe_data()
+    _an_totales    = parse_totales(_an_raw.get("totales", {}))
+    _an_candidates = parse_candidates(_an_raw.get("participantes", {}))
+
+    _an_pct        = _an_totales.get("pct_contabilizadas", 0.0)
+    _an_conta      = _an_totales.get("actas_contabilizadas", 0)
+    _an_total_ac   = _an_totales.get("actas_total", 0)
+    _an_pendientes = _an_total_ac - _an_conta
+    _an_jee_count  = _an_totales.get("enviadas_jee", 0)
+    _an_jee_pct    = _an_totales.get("actas_enviadas_jee_pct", 0.0)
+    _an_pend_jee   = _an_totales.get("pendientesJee", 0)
+    if not _an_pend_jee:
+        _an_pend_jee = _an_totales.get("enviadas_jee", 0)  # fallback
+
+    _an_raw_ts = _an_totales.get("ultima_actualizacion", "")
+    try:
+        _an_ultima = datetime.fromtimestamp(int(str(_an_raw_ts)[:10])).strftime("%d/%m/%Y %H:%M")
+    except Exception:
+        _an_ultima = str(_an_raw_ts)
+
+    _an_rla_data = next((c for c in _an_candidates if "LÓPEZ ALIAGA" in c.get("name", "") or "LOPEZ ALIAGA" in c.get("name", "")), {})
+    _an_san_data = next((c for c in _an_candidates if "SANCHEZ" in c.get("name", "")), {})
+    _an_rla_votos = _an_rla_data.get("votos", 0)
+    _an_san_votos = _an_san_data.get("votos", 0)
+    _an_rla_pct   = _an_rla_data.get("pct_validos", 0.0)
+    _an_san_pct   = _an_san_data.get("pct_validos", 0.0)
+    _an_gap_votes = _an_san_votos - _an_rla_votos   # positive = Sánchez ahead
+    _an_total_vv  = _an_totales.get("total_votos_validos", 0)
+
+    # ── Snapshots ─────────────────────────────────────────────────────────────
+    _an_snaps_raw = []
+    if os.path.exists(SNAPSHOTS_FILE):
+        with open(SNAPSHOTS_FILE, "r") as _f:
+            _an_snaps_raw = json.load(_f)
+
+    # Filter: valid actas > 0, monotonically increasing actas
+    _an_snaps = []
+    for _s in _an_snaps_raw:
+        if _s.get("actas", 0) <= 0:
+            continue
+        if _an_snaps and _s["actas"] <= _an_snaps[-1]["actas"]:
+            continue
+        _an_snaps.append(_s)
+
+    # ═════════════════════════════════════════════════════════════════════════
+    # SECCIÓN 1 — Estado actual en tiempo real
+    # ═════════════════════════════════════════════════════════════════════════
+    st.markdown("---")
+    st.markdown("### Sección 1 — Estado actual en tiempo real")
+
+    _s1c1, _s1c2, _s1c3, _s1c4 = st.columns(4)
+    with _s1c1:
+        metric_card("Actas contabilizadas", f"{_an_pct:.3f}%", "#1a2e4a")
+    with _s1c2:
+        metric_card("Contabilizadas / Total", f"{_an_conta:,} / {_an_total_ac:,}", "#1a2e4a")
+    with _s1c3:
+        metric_card("Actas pendientes", f"{_an_pendientes:,}", "#f0a500" if _an_pendientes > 0 else "#2d6a4f")
+    with _s1c4:
+        _jee_color = "#c75146" if _an_jee_pct > 3.0 else "#f0a500"
+        metric_card("Actas enviadas JEE", f"{_an_jee_count:,} ({_an_jee_pct:.2f}%)", _jee_color)
+
+    if _an_jee_pct > 3.0:
+        st.error(
+            f"⚠️ Alerta: {_an_jee_pct:.2f}% de actas están en el JEE ({_an_jee_count:,} actas). "
+            f"Supera el umbral del 3% — estas actas están fuera del conteo regular y requieren resolución del JNE."
+        )
+    elif _an_jee_pct > 0:
+        st.warning(
+            f"🔶 {_an_jee_count:,} actas en el JEE ({_an_jee_pct:.2f}%) — pendiente resolución JNE."
+        )
+
+    st.progress(min(_an_pct / 100, 1.0), text=f"{_an_pct:.3f}% · Última actualización ONPE: {_an_ultima}")
+
+    _s1ra, _s1rb = st.columns(2)
+    with _s1ra:
+        _gap_sign = "+" if _an_gap_votes > 0 else ""
+        _gap_color = "#c75146" if _an_gap_votes > 0 else "#1a6e8e"
+        st.markdown(
+            f'<div style="background:#fff;border:1px solid #e0e6f0;border-left:4px solid {_gap_color};'
+            f'border-radius:8px;padding:14px 18px;">'
+            f'<div style="font-family:DM Mono,monospace;font-size:0.72rem;color:#6b7a99;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px;">Brecha en votos (Sánchez − RLA)</div>'
+            f'<div style="font-size:1.6rem;font-weight:700;color:{_gap_color};">{_gap_sign}{_an_gap_votes:,}</div>'
+            f'<div style="font-size:0.8rem;color:#6b7a99;margin-top:4px;">RLA {_an_rla_pct:.4f}% · Sánchez {_an_san_pct:.4f}%</div>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+    with _s1rb:
+        st.markdown(
+            f'<div style="background:#fff;border:1px solid #e0e6f0;border-left:4px solid #6b7a99;'
+            f'border-radius:8px;padding:14px 18px;">'
+            f'<div style="font-family:DM Mono,monospace;font-size:0.72rem;color:#6b7a99;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px;">Votos válidos totales procesados</div>'
+            f'<div style="font-size:1.6rem;font-weight:700;color:#1a2e4a;">{_an_total_vv:,}</div>'
+            f'<div style="font-size:0.8rem;color:#6b7a99;margin-top:4px;">~{_an_total_vv//_an_conta if _an_conta else 0:,} votos/acta promedio</div>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+
+    # ═════════════════════════════════════════════════════════════════════════
+    # SECCIÓN 2 — Evolución del gap
+    # ═════════════════════════════════════════════════════════════════════════
+    st.markdown("---")
+    st.markdown("### Sección 2 — Evolución del gap RLA vs Sánchez")
+    st.caption("Gap = Sánchez% − RLA% · Positivo = Sánchez adelante · Negativo = RLA adelante")
+
+    if len(_an_snaps) >= 2:
+        _snap_df = pd.DataFrame(_an_snaps)
+        # gap in snapshots is rla - sanchez; we want sanchez - rla for the chart
+        _snap_df["gap_chart"] = _snap_df["sanchez"] - _snap_df["rla"]
+        _snap_df["label"]     = _snap_df.apply(
+            lambda r: f"{r['hora']} ({r['actas']:.1f}%)", axis=1
+        )
+
+        # Find top-3 intervals with biggest single gap change
+        _gap_vals   = _snap_df["gap_chart"].tolist()
+        _actas_vals = _snap_df["actas"].tolist()
+        _deltas = [
+            {"idx": i, "delta": abs(_gap_vals[i] - _gap_vals[i - 1]),
+             "signed": _gap_vals[i] - _gap_vals[i - 1],
+             "actas": _actas_vals[i]}
+            for i in range(1, len(_gap_vals))
+        ]
+        _top_deltas = sorted(_deltas, key=lambda x: x["delta"], reverse=True)[:3]
+        _annot_actas = {d["actas"] for d in _top_deltas}
+
+        fig_gap = go.Figure()
+
+        # Zero reference line
+        fig_gap.add_hline(y=0, line_dash="dot", line_color="#6b7a99",
+                          annotation_text="Empate", annotation_position="right")
+
+        # Gap line
+        fig_gap.add_trace(go.Scatter(
+            x=_snap_df["actas"],
+            y=_snap_df["gap_chart"],
+            mode="lines+markers",
+            name="Gap (Sánchez − RLA)",
+            line=dict(color="#1a2e4a", width=2.5),
+            marker=dict(
+                size=[10 if a in _annot_actas else 5 for a in _snap_df["actas"]],
+                color=["#c75146" if a in _annot_actas else "#1a2e4a" for a in _snap_df["actas"]],
+            ),
+            hovertemplate="Actas: %{x:.2f}%<br>Gap: %{y:+.4f} pp<extra></extra>",
+        ))
+
+        # Annotate top-3 variation points
+        for _d in _top_deltas:
+            _row = _snap_df[_snap_df["actas"] == _d["actas"]].iloc[0]
+            _sign = "+" if _d["signed"] > 0 else ""
+            fig_gap.add_annotation(
+                x=_row["actas"], y=_row["gap_chart"],
+                text=f"{_row['hora']}<br>{_sign}{_d['signed']:.3f}pp",
+                showarrow=True, arrowhead=2, arrowcolor="#c75146",
+                font=dict(size=10, color="#c75146"),
+                bgcolor="rgba(255,255,255,0.85)",
+                bordercolor="#c75146", borderwidth=1,
+                ay=-40,
+            )
+
+        fig_gap.update_layout(
+            height=380,
+            margin=dict(l=40, r=40, t=20, b=40),
+            paper_bgcolor="#f8f9fb",
+            plot_bgcolor="#ffffff",
+            xaxis=dict(
+                title="% Actas contabilizadas",
+                tickformat=".1f",
+                ticksuffix="%",
+                gridcolor="#e0e6f0",
+                linecolor="#e0e6f0",
+            ),
+            yaxis=dict(
+                title="Gap en puntos porcentuales",
+                tickformat="+.3f",
+                gridcolor="#e0e6f0",
+                zeroline=True, zerolinecolor="#6b7a99", zerolinewidth=1.5,
+            ),
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0),
+            font=dict(family="DM Sans, sans-serif", color="#1a2e4a"),
+        )
+        st.plotly_chart(fig_gap, use_container_width=True)
+
+        # Table of top variations
+        _top_df = pd.DataFrame([
+            {
+                "Momento":      _snap_df[_snap_df["actas"] == d["actas"]].iloc[0]["hora"],
+                "Actas %":      f"{d['actas']:.2f}%",
+                "Δ Gap (pp)":   f"{d['signed']:+.4f}",
+                "Magnitud":     f"{d['delta']:.4f}",
+            }
+            for d in _top_deltas
+        ])
+        st.caption("Tres momentos de mayor variación del gap:")
+        st.markdown(styled_table(_top_df), unsafe_allow_html=True)
+    else:
+        st.info("Se necesitan al menos 2 snapshots válidos para el gráfico.")
+
+    # ═════════════════════════════════════════════════════════════════════════
+    # SECCIÓN 3 — Detección de anomalías estadísticas
+    # ═════════════════════════════════════════════════════════════════════════
+    st.markdown("---")
+    st.markdown("### Sección 3 — Detección de anomalías estadísticas")
+    st.caption("Velocidad del gap = cambio en pp por punto porcentual de actas procesadas")
+
+    if len(_an_snaps) >= 4:
+        # Build intervals: velocity of gap change
+        _vel_rows = []
+        for _i in range(1, len(_an_snaps)):
+            _prev_s = _an_snaps[_i - 1]
+            _curr_s = _an_snaps[_i]
+            _da = _curr_s["actas"] - _prev_s["actas"]
+            if _da <= 0:
+                continue
+            _dg = (_curr_s["sanchez"] - _curr_s["rla"]) - (_prev_s["sanchez"] - _prev_s["rla"])
+            _vel = _dg / _da
+            _vel_rows.append({
+                "Intervalo":      f"{_prev_s['hora']} → {_curr_s['hora']}",
+                "Actas inicio":   _prev_s["actas"],
+                "Actas fin":      _curr_s["actas"],
+                "Δ Actas":        round(_da, 3),
+                "Δ Gap (pp)":     round(_dg, 4),
+                "Velocidad":      round(_vel, 5),
+                "RLA inicio":     _prev_s["rla"],
+                "RLA fin":        _curr_s["rla"],
+                "Sánchez inicio": _prev_s["sanchez"],
+                "Sánchez fin":    _curr_s["sanchez"],
+            })
+
+        _vels = _np_an.array([r["Velocidad"] for r in _vel_rows])
+        _vel_mean = float(_np_an.mean(_vels))
+        _vel_std  = float(_np_an.std(_vels))
+        _threshold = 2.0 * _vel_std
+
+        for _r in _vel_rows:
+            _zscore = abs(_r["Velocidad"] - _vel_mean) / _vel_std if _vel_std > 1e-9 else 0
+            _r["Z-score"]  = round(_zscore, 2)
+            _r["Anomalía"] = "🔴 Sí" if _zscore > 2.0 else "✅ No"
+
+        _anom_rows   = [r for r in _vel_rows if r["Anomalía"] == "🔴 Sí"]
+        _normal_rows = [r for r in _vel_rows if r["Anomalía"] == "✅ No"]
+
+        # Summary bar
+        st.markdown(
+            f'<div style="display:flex;gap:24px;padding:8px 0;">'
+            f'<span style="font-size:0.83rem;color:#6b7a99;">Intervalos: <b>{len(_vel_rows)}</b></span>'
+            f'<span style="font-size:0.83rem;color:#2d6a4f;">✅ Normales: <b>{len(_normal_rows)}</b></span>'
+            f'<span style="font-size:0.83rem;color:#c75146;">🔴 Anomalías (>2σ): <b>{len(_anom_rows)}</b></span>'
+            f'<span style="font-size:0.83rem;color:#6b7a99;">Velocidad media: <b>{_vel_mean:+.5f}</b> · σ: <b>{_vel_std:.5f}</b></span>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+
+        # Velocity chart
+        _vel_fig = go.Figure()
+        _vel_fig.add_hline(y=_vel_mean, line_dash="dash", line_color="#6b7a99",
+                           annotation_text=f"Media {_vel_mean:+.5f}", annotation_position="right")
+        _vel_fig.add_hrect(y0=_vel_mean - _threshold, y1=_vel_mean + _threshold,
+                           fillcolor="rgba(0,168,107,0.08)", line_width=0,
+                           annotation_text="Banda ±2σ", annotation_position="top left")
+        _vel_x  = [r["Actas fin"] for r in _vel_rows]
+        _vel_y  = [r["Velocidad"] for r in _vel_rows]
+        _vel_colors = ["#c75146" if r["Anomalía"] == "🔴 Sí" else "#1a2e4a" for r in _vel_rows]
+        _vel_fig.add_trace(go.Bar(
+            x=_vel_x, y=_vel_y,
+            marker_color=_vel_colors,
+            name="Velocidad gap",
+            hovertemplate="Actas: %{x:.2f}%<br>Velocidad: %{y:+.5f}<extra></extra>",
+        ))
+        _vel_fig.update_layout(
+            height=280,
+            margin=dict(l=40, r=40, t=10, b=40),
+            paper_bgcolor="#f8f9fb", plot_bgcolor="#ffffff",
+            xaxis=dict(title="% Actas al final del tramo", ticksuffix="%", gridcolor="#e0e6f0"),
+            yaxis=dict(title="Velocidad del gap (pp/pp)", gridcolor="#e0e6f0",
+                       zeroline=True, zerolinecolor="#6b7a99"),
+            font=dict(family="DM Sans, sans-serif", color="#1a2e4a"),
+        )
+        st.plotly_chart(_vel_fig, use_container_width=True)
+
+        # Anomaly table
+        if _anom_rows:
+            st.markdown("#### Tramos anómalos (|Z| > 2σ)")
+            _display_cols = ["Intervalo", "Actas inicio", "Actas fin", "Δ Actas",
+                             "Δ Gap (pp)", "Velocidad", "Z-score", "Anomalía"]
+            _anom_display_df = pd.DataFrame([{k: r[k] for k in _display_cols} for r in _anom_rows])
+            _highlight_anom = {i: "#c75146" for i in range(len(_anom_rows))}
+            st.markdown(styled_table(_anom_display_df, highlight_rows=_highlight_anom),
+                        unsafe_allow_html=True)
+        else:
+            st.success("✅ No se detectaron tramos con variación superior a 2 desviaciones estándar.")
+
+        # CSV download of full velocity table
+        _all_csv_df = pd.DataFrame([
+            {k: r[k] for k in ["Intervalo", "Actas inicio", "Actas fin",
+                                "Δ Actas", "Δ Gap (pp)", "Velocidad", "Z-score", "Anomalía"]}
+            for r in _vel_rows
+        ])
+        st.download_button(
+            label="⬇ Exportar tabla completa CSV",
+            data=_all_csv_df.to_csv(index=False, encoding="utf-8-sig"),
+            file_name="anomalias_gap_rla_sanchez.csv",
+            mime="text/csv",
+        )
+        st.caption(
+            "Anomalía estadística no implica fraude — puede reflejar ingreso de lotes de actas "
+            "de territorios con perfil electoral diferente al promedio nacional."
+        )
+    else:
+        st.info("Se necesitan al menos 4 snapshots para el análisis estadístico.")
+
+    # ═════════════════════════════════════════════════════════════════════════
+    # SECCIÓN 4 — Proyección final
+    # ═════════════════════════════════════════════════════════════════════════
+    st.markdown("---")
+    st.markdown("### Sección 4 — Proyección final")
+
+    _votos_por_acta  = (_an_total_vv / _an_conta) if _an_conta > 0 else 182.0
+    _votos_restantes = _votos_por_acta * _an_pendientes
+    _votos_jee_520   = _votos_por_acta * 520  # fixed 520 pending JEE actas
+
+    def _pct_needed(gap_v, pool_v):
+        """% RLA must capture in a 2-candidate split to close gap_v votes from pool_v."""
+        if pool_v <= 0:
+            return 100.0
+        return min((pool_v + gap_v + 1) / 2 / pool_v * 100, 100.0)
+
+    _pct_all  = _pct_needed(_an_gap_votes, _votos_restantes)
+    _pct_jee  = _pct_needed(_an_gap_votes, _votos_jee_520)
+
+    def _semaforo(pct):
+        if pct < 52.0:
+            return "🟢", "#2d6a4f", "Probable", "La ventaja requerida está dentro de márgenes históricos normales para RLA."
+        elif pct < 58.0:
+            return "🟡", "#b07800", "Posible pero difícil", "Requiere que RLA domine claramente los votos restantes — posible si son actas urbanas/diáspora."
+        else:
+            return "🔴", "#c75146", "Matemáticamente muy difícil", "El porcentaje requerido excede ampliamente el desempeño actual de RLA y la tendencia favorable a Sánchez."
+
+    _sem_all, _col_all, _lbl_all, _desc_all  = _semaforo(_pct_all)
+    _sem_jee, _col_jee, _lbl_jee, _desc_jee  = _semaforo(_pct_jee)
+
+    _s4c1, _s4c2 = st.columns(2)
+    with _s4c1:
+        st.markdown(
+            f'<div style="background:#fff;border:2px solid {_col_all};border-radius:10px;padding:18px 22px;">'
+            f'<div style="font-size:2.5rem;margin-bottom:4px;">{_sem_all}</div>'
+            f'<div style="font-family:DM Mono,monospace;font-size:0.72rem;color:#6b7a99;text-transform:uppercase;letter-spacing:0.06em;">Todas las actas restantes ({_an_pendientes:,})</div>'
+            f'<div style="font-size:1.5rem;font-weight:700;color:{_col_all};margin:4px 0;">{_lbl_all}</div>'
+            f'<div style="font-size:1.1rem;font-weight:600;color:#1a2e4a;">RLA necesita <b>{_pct_all:.1f}%</b> de {_votos_restantes:,.0f} votos estimados</div>'
+            f'<div style="font-size:0.82rem;color:#6b7a99;margin-top:6px;">{_desc_all}</div>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+    with _s4c2:
+        st.markdown(
+            f'<div style="background:#fff;border:2px solid {_col_jee};border-radius:10px;padding:18px 22px;">'
+            f'<div style="font-size:2.5rem;margin-bottom:4px;">{_sem_jee}</div>'
+            f'<div style="font-family:DM Mono,monospace;font-size:0.72rem;color:#6b7a99;text-transform:uppercase;letter-spacing:0.06em;">Solo actas pendientes JEE (520)</div>'
+            f'<div style="font-size:1.5rem;font-weight:700;color:{_col_jee};margin:4px 0;">{_lbl_jee}</div>'
+            f'<div style="font-size:1.1rem;font-weight:600;color:#1a2e4a;">RLA necesita <b>{_pct_jee:.1f}%</b> de {_votos_jee_520:,.0f} votos estimados</div>'
+            f'<div style="font-size:0.82rem;color:#6b7a99;margin-top:6px;">{_desc_jee}</div>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+
+    st.markdown(
+        f'<div style="background:#f8f9fb;border:1px solid #e0e6f0;border-radius:8px;'
+        f'padding:14px 18px;margin-top:12px;font-size:0.85rem;">'
+        f'<b>Contexto de tendencia:</b> En los 36 snapshots históricos, RLA bajó de '
+        f'<b>12.906%</b> → <b>{_an_rla_pct:.3f}%</b> mientras Sánchez subió de '
+        f'<b>9.841%</b> → <b>{_an_san_pct:.3f}%</b>. La tendencia estructural favorece a Sánchez. '
+        f'Brecha actual: Sánchez lleva <b>{_an_gap_votes:,} votos</b> de ventaja ({_an_san_pct - _an_rla_pct:+.4f} pp).'
+        f'</div>',
+        unsafe_allow_html=True,
+    )
+
+    # ═════════════════════════════════════════════════════════════════════════
+    # SECCIÓN 5 — Contexto regional
+    # ═════════════════════════════════════════════════════════════════════════
+    st.markdown("---")
+    st.markdown("### Sección 5 — Contexto regional")
+
+    _an_regional = regional_live if not regional_live.empty else fetch_all_regional()
+
+    if not _an_regional.empty and "López Aliaga" in _an_regional.columns and "Sánchez" in _an_regional.columns:
+        _lima_row = _an_regional[_an_regional["Region"] == "Lima"]
+        _cusco_row = _an_regional[_an_regional["Region"] == "Cusco"]
+
+        _s5c1, _s5c2 = st.columns(2)
+        with _s5c1:
+            st.markdown("#### Lima")
+            if not _lima_row.empty:
+                _lr = _lima_row.iloc[0]
+                _rla_lima  = _lr.get("López Aliaga", 0)
+                _san_lima  = _lr.get("Sánchez", 0)
+                _ldr_lima  = _lr.get("Lider", "—")
+                _ldr_pct_l = _lr.get("Lider %", 0)
+                _diff_lima = _rla_lima - _san_lima
+                st.markdown(
+                    f'<div style="background:#fff;border:1px solid #e0e6f0;border-left:4px solid #1a2e4a;border-radius:8px;padding:14px 18px;">'
+                    f'<b>Líder: {_ldr_lima}</b> ({_ldr_pct_l:.1f}%)<br>'
+                    f'RLA: <b>{_rla_lima:.2f}%</b> · Sánchez: <b>{_san_lima:.2f}%</b><br>'
+                    f'Diferencia RLA−Sánchez: <b style="color:{"#1a6e8e" if _diff_lima > 0 else "#c75146"}">{_diff_lima:+.2f} pp</b>'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
+            else:
+                st.info("Lima no disponible en datos regionales.")
+
+        with _s5c2:
+            st.markdown("#### Cusco")
+            if not _cusco_row.empty:
+                _cr = _cusco_row.iloc[0]
+                _rla_cusco  = _cr.get("López Aliaga", 0)
+                _san_cusco  = _cr.get("Sánchez", 0)
+                _ldr_cusco  = _cr.get("Lider", "—")
+                _ldr_pct_c  = _cr.get("Lider %", 0)
+                _diff_cusco = _rla_cusco - _san_cusco
+                st.markdown(
+                    f'<div style="background:#fff;border:1px solid #e0e6f0;border-left:4px solid #2d6a4f;border-radius:8px;padding:14px 18px;">'
+                    f'<b>Líder: {_ldr_cusco}</b> ({_ldr_pct_c:.1f}%)<br>'
+                    f'RLA: <b>{_rla_cusco:.2f}%</b> · Sánchez: <b>{_san_cusco:.2f}%</b><br>'
+                    f'Diferencia RLA−Sánchez: <b style="color:{"#1a6e8e" if _diff_cusco > 0 else "#c75146"}">{_diff_cusco:+.2f} pp</b>'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
+            else:
+                st.info("Cusco no disponible en datos regionales.")
+
+        # Bar chart: RLA vs Sánchez by region
+        _reg_bar = _an_regional[["Region", "López Aliaga", "Sánchez"]].copy()
+        _reg_bar = _reg_bar.sort_values("Sánchez", ascending=False).head(15)
+        _fig_bar = go.Figure()
+        _fig_bar.add_trace(go.Bar(
+            name="RLA", x=_reg_bar["Region"], y=_reg_bar["López Aliaga"],
+            marker_color="#1a2e4a",
+        ))
+        _fig_bar.add_trace(go.Bar(
+            name="Sánchez", x=_reg_bar["Region"], y=_reg_bar["Sánchez"],
+            marker_color="#c75146",
+        ))
+        _fig_bar.update_layout(
+            barmode="group", height=320,
+            margin=dict(l=20, r=20, t=20, b=80),
+            paper_bgcolor="#f8f9fb", plot_bgcolor="#ffffff",
+            xaxis=dict(tickangle=-35, gridcolor="#e0e6f0"),
+            yaxis=dict(title="% votos válidos", ticksuffix="%", gridcolor="#e0e6f0"),
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0),
+            font=dict(family="DM Sans, sans-serif", color="#1a2e4a"),
+        )
+        st.caption("Top 15 regiones por % Sánchez — RLA vs Sánchez")
+        st.plotly_chart(_fig_bar, use_container_width=True)
+
+    st.info(
+        "**Exterior:** No disponible via API pública de la ONPE. "
+        "El endpoint por ubigeo no incluye circunscripción exterior en el catálogo público. "
+        "Dato conocido de conteos rápidos: RLA 26.9% en diáspora vs 2.0% Sánchez."
+    )
+    st.warning(
+        f"**Actas JEE:** {_an_jee_count:,} actas enviadas al JEE ({_an_jee_pct:.2f}%) "
+        f"no tienen breakdown regional disponible via API pública. "
+        f"Su distribución territorial es desconocida — factor de incertidumbre clave para la proyección final."
+    )
+
+    # ═════════════════════════════════════════════════════════════════════════
+    # EXPORTAR COMO PDF (HTML imprimible)
+    # ═════════════════════════════════════════════════════════════════════════
+    st.markdown("---")
+    st.markdown("### Exportar análisis")
+
+    _snap_table_html = ""
+    if len(_an_snaps) >= 2 and "_vel_rows" in dir():
+        _snap_table_html = pd.DataFrame(_an_snaps)[
+            ["hora", "actas", "rla", "sanchez", "gap"]
+        ].rename(columns={
+            "hora": "Hora", "actas": "Actas %",
+            "rla": "RLA %", "sanchez": "Sánchez %", "gap": "Gap (RLA−Sán)"
+        }).to_html(index=False, border=0)
+
+    _anom_table_html = ""
+    if "_anom_rows" in dir() and _anom_rows:
+        _anom_table_html = pd.DataFrame([
+            {k: r[k] for k in ["Intervalo", "Actas inicio", "Actas fin",
+                                "Δ Gap (pp)", "Velocidad", "Z-score"]}
+            for r in _anom_rows
+        ]).to_html(index=False, border=0)
+    else:
+        _anom_table_html = "<p>Sin anomalías detectadas (|Z| > 2σ).</p>"
+
+    _html_report = f"""<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Análisis de Anomalías — RLA vs Sánchez · Peru 2026</title>
+<style>
+  body {{ font-family: Arial, sans-serif; max-width: 900px; margin: 40px auto; color: #1a2e4a; font-size: 14px; }}
+  h1 {{ color: #1a2e4a; border-bottom: 3px solid #BF0D3E; padding-bottom: 8px; }}
+  h2 {{ color: #1a2e4a; margin-top: 32px; border-left: 4px solid #1a2e4a; padding-left: 10px; }}
+  table {{ width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px; }}
+  th {{ background: #1a2e4a; color: #fff; padding: 7px 10px; text-align: left; }}
+  td {{ padding: 6px 10px; border-bottom: 1px solid #e0e6f0; }}
+  tr:nth-child(even) td {{ background: #f8f9fb; }}
+  .semaforo {{ display: inline-block; padding: 6px 14px; border-radius: 6px; font-weight: 700; margin: 4px 0; }}
+  .red {{ background: #fde8e8; color: #c75146; }}
+  .yellow {{ background: #fff8e6; color: #b07800; }}
+  .green {{ background: #e6f7ef; color: #2d6a4f; }}
+  .note {{ background: #f8f9fb; border-left: 4px solid #6b7a99; padding: 10px 14px; margin: 12px 0; font-size: 13px; color: #6b7a99; }}
+  @media print {{ body {{ margin: 20px; }} }}
+</style>
+</head>
+<body>
+<h1>Análisis de Anomalías — RLA vs Sánchez</h1>
+<p><b>Generado:</b> {datetime.now().strftime("%d/%m/%Y %H:%M")} · <b>Datos ONPE al:</b> {_an_pct:.3f}% de actas</p>
+
+<h2>1. Estado actual</h2>
+<table>
+<tr><th>Métrica</th><th>Valor</th></tr>
+<tr><td>Actas contabilizadas</td><td><b>{_an_pct:.3f}%</b> ({_an_conta:,} / {_an_total_ac:,})</td></tr>
+<tr><td>Actas pendientes</td><td><b>{_an_pendientes:,}</b></td></tr>
+<tr><td>Actas enviadas JEE</td><td><b>{_an_jee_count:,} ({_an_jee_pct:.2f}%)</b></td></tr>
+<tr><td>RLA votos / %</td><td>{_an_rla_votos:,} · {_an_rla_pct:.4f}%</td></tr>
+<tr><td>Sánchez votos / %</td><td>{_an_san_votos:,} · {_an_san_pct:.4f}%</td></tr>
+<tr><td>Brecha (Sánchez − RLA)</td><td><b>{_an_gap_votes:,} votos · {_an_san_pct - _an_rla_pct:+.4f} pp</b></td></tr>
+<tr><td>Última actualización ONPE</td><td>{_an_ultima}</td></tr>
+</table>
+{"<p style='color:#c75146;font-weight:700;'>⚠️ ALERTA: JEE supera el 3% del total de actas.</p>" if _an_jee_pct > 3.0 else ""}
+
+<h2>2. Histórico de snapshots</h2>
+{_snap_table_html if _snap_table_html else "<p>No disponible.</p>"}
+
+<h2>3. Tramos anómalos (|Z| > 2σ)</h2>
+{_anom_table_html}
+
+<h2>4. Proyección final</h2>
+<p><b>Todas las actas restantes ({_an_pendientes:,}):</b>
+<span class="semaforo {"red" if _pct_all >= 58 else "yellow" if _pct_all >= 52 else "green"}">{_sem_all} {_lbl_all} — RLA necesita {_pct_all:.1f}%</span></p>
+<p><b>Solo actas pendientes JEE (520):</b>
+<span class="semaforo {"red" if _pct_jee >= 58 else "yellow" if _pct_jee >= 52 else "green"}">{_sem_jee} {_lbl_jee} — RLA necesita {_pct_jee:.1f}%</span></p>
+
+<h2>5. Contexto regional</h2>
+<p>Datos de votos por región disponibles via API por ubigeo. <b>Exterior y JEE</b> no tienen breakdown regional via API pública.</p>
+<p>Dato de conteos rápidos (Transparencia/Ipsos): RLA 26.9% diáspora vs Sánchez 2.0%.</p>
+<div class="note">Las {_an_jee_count:,} actas del JEE ({_an_jee_pct:.2f}%) no tienen distribución territorial disponible — factor de incertidumbre clave.</div>
+
+<p style="margin-top:40px;font-size:11px;color:#6b7a99;">Fuente: ONPE oficial · resultadoelectoral.onpe.gob.pe · Generado por Electoral Intelligence Engine</p>
+</body>
+</html>"""
+
+    st.download_button(
+        label="📄 Exportar análisis completo (HTML/PDF)",
+        data=_html_report.encode("utf-8"),
+        file_name=f"anomalias_rla_sanchez_{datetime.now().strftime('%Y%m%d_%H%M')}.html",
+        mime="text/html",
+        help="Abre el archivo en tu navegador y usa Imprimir → Guardar como PDF",
+    )
+    st.caption("El archivo HTML se puede imprimir como PDF desde cualquier navegador (Ctrl+P → Guardar como PDF).")
 
 # ── Tab Fuentes ────────────────────────────────────────────────────────────────
 with t5:

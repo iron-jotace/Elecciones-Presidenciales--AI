@@ -13,6 +13,8 @@ try:
         FIELD_CANDIDATE_VOTES, FIELD_CANDIDATE_PCT_VALID, FIELD_CANDIDATE_PCT_ISSUED,
         FIELD_TOTALES_PCT_ACTAS, FIELD_TOTALES_COUNT,
         FIELD_TOTALES_TOTAL, FIELD_TOTALES_UPDATED_AT,
+        FIELD_TOTALES_VOTOS_EMITIDOS, FIELD_TOTALES_VOTOS_VALIDOS,
+        FIELD_TOTALES_ENVIADAS_JEE, FIELD_TOTALES_PCT_ENVIADAS_JEE,
         MIN_CANDIDATES,
     )
 except ImportError:
@@ -21,6 +23,8 @@ except ImportError:
         FIELD_CANDIDATE_VOTES, FIELD_CANDIDATE_PCT_VALID, FIELD_CANDIDATE_PCT_ISSUED,
         FIELD_TOTALES_PCT_ACTAS, FIELD_TOTALES_COUNT,
         FIELD_TOTALES_TOTAL, FIELD_TOTALES_UPDATED_AT,
+        FIELD_TOTALES_VOTOS_EMITIDOS, FIELD_TOTALES_VOTOS_VALIDOS,
+        FIELD_TOTALES_ENVIADAS_JEE, FIELD_TOTALES_PCT_ENVIADAS_JEE,
         MIN_CANDIDATES,
     )
 
@@ -175,10 +179,14 @@ def parse_candidates(data: dict) -> list:
 def parse_totales(data: dict) -> dict:
     t = data.get("data", {})
     return {
-        "pct_contabilizadas":   t.get(FIELD_TOTALES_PCT_ACTAS, 0.0),
-        "actas_contabilizadas": t.get(FIELD_TOTALES_COUNT, 0),
-        "actas_total":          t.get(FIELD_TOTALES_TOTAL, 0),
-        "ultima_actualizacion": t.get(FIELD_TOTALES_UPDATED_AT, ""),
+        "pct_contabilizadas":    t.get(FIELD_TOTALES_PCT_ACTAS, 0.0),
+        "actas_contabilizadas":  t.get(FIELD_TOTALES_COUNT, 0),
+        "actas_total":           t.get(FIELD_TOTALES_TOTAL, 0),
+        "ultima_actualizacion":  t.get(FIELD_TOTALES_UPDATED_AT, ""),
+        "total_votos_emitidos":  t.get(FIELD_TOTALES_VOTOS_EMITIDOS, 0),
+        "total_votos_validos":   t.get(FIELD_TOTALES_VOTOS_VALIDOS, 0),
+        "enviadas_jee":          t.get(FIELD_TOTALES_ENVIADAS_JEE, 0),
+        "actas_enviadas_jee_pct": t.get(FIELD_TOTALES_PCT_ENVIADAS_JEE, 0.0),
     }
 
 def get_top_candidates(data: dict) -> list:
